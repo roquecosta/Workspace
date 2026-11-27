@@ -31,14 +31,57 @@ Cada conta-role é um **`authid`** (alias) no SuiteCloud CLI.
 
 Regras invioláveis deste runbook:
 
-1. **Sempre confirme a conta-alvo antes de deployar.** Liste e mostre ao usuário qual `authid` será
-   usado e a que conta ele corresponde.
-2. **Default é sandbox.** Na ausência de instrução explícita, assuma o ambiente de sandbox.
-3. **Nunca deploye em produção sem confirmação explícita do usuário**, nesta mesma sessão, para aquele
+1. **Sempre confirme a conta-alvo antes de deployar.** A conta padrão é o `defaultAuthId` do
+   `project.json` do cliente. Mostre ao usuário o `authid` e o **tipo** da conta (ver "Ambiente: sandbox ×
+   produção, cliente live × não live" abaixo).
+2. **Nunca deploye em produção sem confirmação explícita do usuário**, nesta mesma sessão, para aquele
    deploy específico. "Pode subir" sem dizer o ambiente **não** autoriza produção.
+3. **Produção só serve de ambiente de desenvolvimento se o cliente não estiver live** (`package.json`
+   com `"dome": { "live": false }`). Cliente live ou sem declaração: produção só pelo PR (`deploy-prod`) ou por deploy
+   executado pelo próprio usuário.
 4. **Valide antes de deployar** (`project:validate`), sempre que houver objetos envolvidos.
 5. Fluxo saudável é **sandbox → produção**: suba e teste no sandbox antes de promover para produção.
-6. **Cliente no CI/CD: arquivos nunca sobem para produção por aqui.** Veja a seção abaixo.
+6. **Cliente no CI/CD: arquivos nunca sobem para produção por aqui** (salvo cliente não live, regra 3).
+   Veja a seção abaixo.
+
+---
+
+## Ambiente: sandbox × produção, cliente live × não live
+
+**Tipo da conta** — vem do CLI, não do nome do authid:
+
+```powershell
+suitecloud account:manageauth --list
+```
+
+Conta sandbox aparece com o domínio `<conta>-sbN.app.netsuite.com`; conta de produção aparece **sem**
+domínio.
+
+**Status do cliente** — declarado no `package.json` da raiz do repositório do cliente, na chave `dome`.
+Fica no `package.json` porque ele é versionado (vale igual para o time todo e a mudança passa por PR); o
+`project.json` está no `.gitignore`, cada dev tem o seu.
+
+```json
+{
+    "name": "suitecloud-project",
+    "version": "1.0.0",
+    "dome": { "live": false }
+}
+```
+
+| Conta | Status do cliente | Deploy de desenvolvimento por esta skill |
+| --- | --- | --- |
+| Sandbox | qualquer | Permitido |
+| Produção | `live: false` | Permitido, com confirmação explícita ("produção, cliente não live") |
+| Produção | `live: true` ou sem `dome.live` | **Bloqueado** — PR (`deploy-prod`) ou deploy executado pelo próprio usuário |
+
+Sem `dome.live` declarado = tratado como live (fail-safe). Quando o cliente entra em produção, o valor
+passa a `true` num commit — a mudança fica visível na revisão do PR.
+
+**Imposição:** o hook `PreToolUse` `.claude/hooks/guard-netsuite-deploy.js` aplica esta tabela a todo
+`suitecloud file:upload` / `project:deploy`: segue direto em sandbox, pede confirmação em produção de
+cliente não live e recusa nos demais casos. Se o hook recusar, não tente contornar — reporte o motivo ao
+usuário.
 
 ---
 

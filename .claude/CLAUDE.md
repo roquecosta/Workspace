@@ -138,6 +138,13 @@ faz e **avisa** que aquilo deveria ir para o TECH-SPEC — não bloqueia.
   sandbox durante o desenvolvimento, objetos XML em produção (sempre manuais, antes do merge) e
   produção de cliente que ainda não está no CI/CD.
 
+**Conta e ambiente:** a conta padrão é o `defaultAuthId` do `project.json` do cliente (sugestão, não
+autorização). Produção só é ambiente de desenvolvimento quando o cliente declara `"dome": { "live": false }`
+no `package.json` (versionado; o `project.json` é local de cada dev); sem declaração, o cliente é tratado
+como live. O hook `guard-netsuite-deploy` impõe
+a regra em todo `suitecloud file:upload` / `project:deploy`. Toda sessão do `suitescript-dev` que alterou
+arquivos termina perguntando se o usuário quer commit, push e deploy.
+
 ---
 
 ## Rotas sob demanda

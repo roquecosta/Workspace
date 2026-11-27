@@ -198,9 +198,35 @@ Na dúvida sobre se o cliente está no CI/CD, verifique o workflow na `origin/ma
   **não** dispara deploy.
 - Suba **apenas o que mudou** — os arquivos de código do diff e/ou os objetos XML afetados; não reenvie o
   projeto inteiro.
-- **Confirme a conta-alvo** antes de subir. Há contas de produção e de sandbox no workspace; o default é
-  **sandbox** e **produção exige confirmação explícita** do usuário. Esta trava é da skill `deploy-manual`, mas o
-  ator a respeita: na dúvida sobre o ambiente, pergunte antes de executar.
+- **Conta-alvo padrão = `defaultAuthId` do `project.json`** do cliente — é uma **sugestão**, nunca uma
+  autorização. Antes de subir, mostre a conta e o tipo dela (sandbox ou produção). A regra de ambiente
+  (abaixo) é da skill `deploy-manual` e é imposta pelo hook `guard-netsuite-deploy`.
+
+### Regra de ambiente (cliente live × não live)
+
+O status do cliente é declarado no **`package.json`** da raiz do repositório do cliente
+(`"dome": { "live": false }` enquanto o cliente não usa o NetSuite em produção). Fica no `package.json`
+porque ele é versionado; o `project.json` está no `.gitignore` (cada dev tem o seu). O tipo da conta vem do
+`suitecloud account:manageauth --list` (sandbox tem domínio `-sbN`; produção, não).
+
+| Conta do `project.json` | Status do cliente | Deploy de desenvolvimento |
+| --- | --- | --- |
+| Sandbox | qualquer | Permitido |
+| Produção | `live: false` | Permitido, com confirmação ("produção, cliente não live") |
+| Produção | `live: true` ou sem declaração | **Bloqueado** — PR (`deploy-prod`) ou deploy feito pelo próprio usuário |
+
+Sem declaração = tratado como live. Ao entrar em produção, o cliente passa a `"live": true` num commit.
+
+### Fim de sessão
+
+**Toda sessão do `suitescript-dev` que alterou arquivos termina com a pergunta** — sem executar nada antes
+da resposta:
+
+> "Quer que eu faça o commit, o push e o deploy? Conta: `<defaultAuthId>` (<sandbox | produção, cliente
+> não live | produção, cliente live → via PR>)."
+
+Inclua a lista dos arquivos que subiriam. Se o deploy cair na linha bloqueada da tabela, ofereça o PR
+(`deploy-prod`) em vez do upload.
 - Dois tipos de artefato seguem caminhos diferentes (detalhe na skill): **código** (File Cabinet) sobe por
   `file:upload`; **objetos XML** (gerados pelo `sdf-generator`) passam por validação e `project:deploy`.
 

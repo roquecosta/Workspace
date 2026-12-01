@@ -12,6 +12,7 @@ prontos para `suitecloud project:deploy`:
 - **Scripts** com deployments e parâmetros, a partir das seções `## Scripts` e `## Parâmetros de Script`.
 - **Formulários de custom record** (`entryForm`, `custform_`), a partir da seção `## Formulários`:
   grupos de campos, exibição, formulário preferido e colunas da lista do record (`showinlist`).
+- **Listas customizadas** (`customlist`), a partir da seção `## Listas Customizadas`.
 
 Serve para a **primeira subida**. Ajustes finos (status `RELEASED`, agendamento, audiência, log level)
 são feitos depois no próprio NetSuite ou no XML.
@@ -38,12 +39,12 @@ tudo ou só um tipo/objeto (`--kind`, `--only`). O resto é automático.
 2. Rode o gerador:
 
    ```bash
-   python3 scripts/gen_objects.py <caminho/do/MANIFEST.md> [--kind records|scripts|forms|all] [--only ids] [--out dir]
+   python3 scripts/gen_objects.py <caminho/do/MANIFEST.md> [--kind records|scripts|forms|lists|all] [--only ids] [--out dir]
    ```
 
    - Saída padrão: pasta `Objects/` ao lado do manifest. Use `--out` para apontar para a pasta
      `src/Objects/...` do projeto SuiteCloud.
-   - `--kind` padrão `all` (records + scripts + formulários).
+   - `--kind` padrão `all` (records + scripts + formulários + listas).
    - `--overwrite` só se o usuário pedir explicitamente (ver "Scripts já existentes").
 
 3. Se existir um `sdf-gen.config.json` na mesma pasta do manifest, ele é carregado
@@ -113,6 +114,24 @@ e a tabela `| Grupo | Campo | Internal ID | Exibição | Lista |` (formato compl
 A coluna Lista é aplicada no XML do record se ele existir (atualização pontual de `<showinlist>`); o
 gerador de records (`--kind records`) também a respeita ao gerar o record do zero.
 
+### Listas customizadas (`## Listas Customizadas`)
+Uma subseção `### \`customlist_x\` — Nome` com a tabela `| Ordem | Valor | Abreviação | Descrição |`
+(formato completo na skill `manifest-standards`, "Seção: Listas Customizadas").
+
+| Coluna | Uso no XML |
+|---|---|
+| Ordem | scriptid do valor (`val_<Ordem>`) e posição na lista (`isordered` = T) |
+| Valor | `<value>` (texto exibido) |
+| Abreviação | `<abbreviation>` (opcional; vazio se a coluna não existir) |
+| Descrição | só documentação, não vai para o XML |
+
+- O nome da lista (`<name>`) vem do título da subseção. `<description>` sai vazio, como no export.
+- **Lista que já tem XML** na saída ou no `src/Objects` do projeto é **pulada**: o XML real pode ter
+  valores acrescentados pelo cliente na conta, e o NetSuite pode ter renomeado a lista (ex.: sufixo
+  " (2)" quando já existia uma com o mesmo nome). Só regrava com `--overwrite`, e aí grava por cima
+  do arquivo encontrado.
+- Ordem de deploy: a lista sobe antes do record cujo campo aponta para ela.
+
 ## Padrões de deployment (primeira subida)
 
 | Tipo | Status padrão | Observação |
@@ -160,7 +179,7 @@ valor padrão diferente), **edite o template**, não o código. Placeholders e r
 
 ## O que esta skill NÃO gera
 
-`customlist`, formulários de record nativo ou de transação, campos em records nativos (`custbody_`, `custcol_`, `custentity_`…), workflows, e tipos
+Formulários de record nativo ou de transação, campos em records nativos (`custbody_`, `custcol_`, `custentity_`…), workflows, e tipos
 de script sem template (Portlet, Mass Update, Workflow Action, Bundle Installation). Esses aparecem
 como pulados. Avise o usuário se o manifest contiver esses itens.
 
@@ -170,5 +189,7 @@ como pulados. Avise o usuário se o manifest contiver esses itens.
 - `scripts/script_objects.py` — gerador de scripts (preenche os templates).
 - `scripts/form_objects.py` — gerador de formulários de custom record (criação e atualização).
 - `assets/form-templates/entryform_customrecord.xml` — template whitelabel de formulário de custom record.
+- `scripts/list_objects.py` — gerador de listas customizadas (`customlist_`).
+- `assets/list-templates/customlist.xml` — template whitelabel de lista customizada (+ `README.md`).
 - `assets/script-templates/` — templates whitelabel por tipo de script + `README.md`.
 - `examples/sdf-gen.config.json` — exemplo de config por projeto (copiar para a pasta do manifest e ajustar).

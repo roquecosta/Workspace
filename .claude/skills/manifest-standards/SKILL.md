@@ -148,6 +148,34 @@ na lista do registro. Uma subseção por formulário:
 
 ---
 
+## Seção: Listas Customizadas
+
+Usar quando o projeto tem `customlist_`. Uma subseção por lista, com um parágrafo curto dizendo
+quais campos a consomem e a tabela de valores:
+
+```markdown
+### `<customlist_id>` — <Nome da lista>
+
+Customlist com as N opções de ..., consumida pelo campo X de `<customrecord_id>`.
+
+| Ordem | Valor | Abreviação | Descrição |
+| ----- | ----- | ---------- | --------- |
+| 1 | Engenharia de Projetos | EP | Função: engenharia de projetos |
+| 2 | Gerenciamento do Projeto | GP | Função: gerenciamento do projeto |
+```
+
+**Regras:**
+- **Ordem**: inteiro sequencial. Vira o scriptid do valor (`val_<Ordem>`) e a posição na lista.
+  Nunca renumere valores já implantados: acrescente no fim.
+- **Valor**: o texto exibido ao usuário (`<value>` no SDF). Use o nome completo, não a sigla.
+- **Abreviação** (opcional): sigla do valor (`<abbreviation>`), útil quando o código usa um código
+  curto (ex.: `EP`, `MP`). Sem sigla, deixe a célula vazia ou omita a coluna.
+- **Descrição**: documentação. Não vai para o XML (o SDF não tem descrição por valor).
+- Campo List/Record que usa a lista aponta para ela na descrição ("a partir do customlist X").
+  Opções enumeradas só em prosa na descrição do campo não bastam: cadastre a subseção.
+
+---
+
 ## Seção: Parâmetros de Script
 
 Tabela com todos os `custscript_` usados como parâmetros (não IDs de script, mas parâmetros de configuração):

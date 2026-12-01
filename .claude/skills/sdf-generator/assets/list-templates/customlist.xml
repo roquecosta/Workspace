@@ -1,0 +1,14 @@
+<customlist scriptid="{{scriptid}}">
+  <description>{{description}}</description>
+  <isinactive>F</isinactive>
+  <ismatrixoption>F</ismatrixoption>
+  <isordered>T</isordered>
+  <name>{{name}}</name>
+  <customvalues>
+    <customvalue scriptid="{{valueid}}">
+      <abbreviation>{{abbreviation}}</abbreviation>
+      <isinactive>F</isinactive>
+      <value>{{value}}</value>
+    </customvalue>
+  </customvalues>
+</customlist>

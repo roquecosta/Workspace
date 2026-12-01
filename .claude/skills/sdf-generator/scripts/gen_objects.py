@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """
-gen_objects.py — Gera objetos SDF (customrecordtype, scripts com deployments e
-formulários de custom record) a partir de um manifest em Markdown.
+gen_objects.py — Gera objetos SDF (customrecordtype, scripts com deployments,
+formulários de custom record e listas customizadas) a partir de um manifest em Markdown.
 
 Project-agnostic: serve qualquer projeto que siga a convenção do manifest
 (seções "### `scriptid` — Nome" seguidas de uma tabela
 | Campo | Internal ID | Tipo | Descrição |). Scripts vêm das seções "## Scripts" e
 "## Parâmetros de Script" — ver script_objects.py e ../assets/script-templates/.
 Formulários vêm da seção "## Formulários" — ver form_objects.py e ../assets/form-templates/.
+Listas vêm da seção "## Listas Customizadas" — ver list_objects.py e ../assets/list-templates/.
 
 Uso:
     python3 gen_objects.py <manifest.md> [opções]
@@ -19,8 +20,8 @@ Opções:
     --skip IDS         Pula estes scriptids (vírgula-separado)
     --include-existing Inclui registros marcados como "existente" (default: pula)
     --no-description   Não preenche <description> (deixa vazio como export cru)
-    --kind KIND        records | scripts | forms | all (default: all)
-    --overwrite        Sobrescreve XML de script que já existe no projeto (default: pula)
+    --kind KIND        records | scripts | forms | lists | all (default: all)
+    --overwrite        Sobrescreve XML de script/lista que já existe no projeto (default: pula)
 
 Config JSON (todos os campos são opcionais):
 {
@@ -70,6 +71,7 @@ from xml.sax.saxutils import escape
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import script_objects  # noqa: E402
 import form_objects  # noqa: E402
+import list_objects  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # DEFAULTS (podem ser sobrescritos pelo --config)
@@ -349,7 +351,7 @@ def main():
     ap.add_argument("--skip")
     ap.add_argument("--include-existing", action="store_true")
     ap.add_argument("--no-description", action="store_true")
-    ap.add_argument("--kind", choices=["records", "scripts", "forms", "all"], default="all")
+    ap.add_argument("--kind", choices=["records", "scripts", "forms", "lists", "all"], default="all")
     ap.add_argument("--overwrite", action="store_true")
     args = ap.parse_args()
     if hasattr(sys.stdout, "reconfigure"):
@@ -399,6 +401,13 @@ def main():
         skipped += f_skipped
         warnings += f_warnings
 
+    l_generated = []
+    if args.kind in ("lists", "all"):
+        l_generated, l_skipped, l_warnings = list_objects.generate_lists(
+            text, args.manifest, out_dir, cfg, args)
+        skipped += l_skipped
+        warnings += l_warnings
+
     print(f"Saída: {out_dir}")
     if cfg["config_path"]:
         print(f"Config: {cfg['config_path']}")
@@ -412,6 +421,8 @@ def main():
             print(f"  {sid:<44} coluna Lista: {a} campo(s) alterado(s) de {b} — {path}")
         else:
             print(f"  {sid:<44} formulário {mode}: {a} grupo(s), {b} campo(s) — {path}")
+    for sid, n, path in l_generated:
+        print(f"  {sid:<44} lista, {n} valor(es) — {path}")
     if skipped:
         print("=== Pulados ===")
         for sid, reason in skipped:

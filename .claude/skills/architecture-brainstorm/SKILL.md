@@ -1,5 +1,6 @@
 ---
 name: architecture-brainstorm
+model: opus
 description: >
   Use esta skill quando o usuário quiser DISCUTIR ou PENSAR JUNTO sobre uma
   decisão arquitetural do projeto antes de escrevê-la no TECH-SPEC.md. Exemplos

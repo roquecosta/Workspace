@@ -24,13 +24,30 @@ Dois artefatos governam cada projeto:
 
 ## Ao iniciar uma sessão
 
-**Antes de carregar qualquer recurso ou executar qualquer tarefa**, pergunte qual é a etapa:
+A etapa é escolhida **no comando que abre a sessão**, que também define o modelo (frontmatter
+`model:` do agente):
 
-> "Qual etapa do projeto?
-> 1. Design — construir/discutir o TECH-SPEC e gerar/atualizar o MANIFEST
-> 2. Implementação — escrever ou atualizar o código SuiteScript"
+| Etapa | Comando | Modelo |
+|---|---|---|
+| 1. Design — TECH-SPEC + MANIFEST | `claude --agent solution-architect` | Opus |
+| 2. Implementação — código SuiteScript | `claude --agent suitescript-dev` | Sonnet |
 
-Aguarde a resposta e carregue apenas os recursos da etapa correspondente.
+- **Sessão iniciada com `--agent`** (você já opera como `solution-architect` ou `suitescript-dev`):
+  **não pergunte a etapa** — ela já está definida. Carregue apenas os recursos da etapa
+  correspondente e siga.
+- **Sessão iniciada sem `--agent`**: antes de carregar qualquer recurso ou executar qualquer
+  tarefa de projeto, informe que o fluxo recomendado é reabrir a sessão com o comando da etapa
+  (para usar o modelo certo). Se o usuário preferir seguir na sessão atual, pergunte:
+
+  > "Qual etapa do projeto?
+  > 1. Design — construir/discutir o TECH-SPEC e gerar/atualizar o MANIFEST
+  > 2. Implementação — escrever ou atualizar o código SuiteScript"
+
+  Aguarde a resposta e carregue apenas os recursos da etapa correspondente (o modelo será o da
+  sessão atual, não o do agente).
+
+> Tarefas que não são de projeto (ajustar o próprio workflow, skills, configurações) não exigem
+> etapa.
 
 > As rotas sob demanda (brainstorm, revisão de consistência, geração de objetos XML, documentação
 > de regras de negócio para o cliente) **não** aparecem no menu inicial. São acionadas apenas por
@@ -74,10 +91,10 @@ O agente principal desta etapa é o **`solution-architect`**, que conduz o desig
 colaborativa e invoca o **`manifest-builder`** como subagente para cadastrar objetos.
 
 Carregue:
-- `@.claude/agents/solution-architect/solution-architect.md`
+- `@.claude/agents/solution-architect.md`
 
 O `solution-architect` (principal) chama, como subagente:
-- `@.claude/agents/manifest-builder/manifest-builder.md`
+- `@.claude/agents/manifest-builder.md`
 
 Os dois pontos de entrada coexistem; o `solution-architect` reconhece qual se aplica:
 
@@ -91,6 +108,10 @@ Os dois pontos de entrada coexistem; o `solution-architect` reconhece qual se ap
 > O `manifest-builder` segue a skill **`manifest-standards`** à risca e tem três modos:
 > colaborativo/paralelo (subagente do solution-architect), inferido de código (bootstrap) e
 > derivado de TECH-SPEC existente.
+>
+> **Modelo:** Haiku por padrão (frontmatter), usado no modo colaborativo. Nos modos **inferido de
+> código** e **derivado de TECH-SPEC**, quem invoca o `manifest-builder` passa `model: "sonnet"`
+> na chamada do subagente.
 
 ---
 
@@ -105,7 +126,7 @@ atualizada). Nenhum desenvolvimento começa sem uma branch criada segundo essa c
 usuário não informar o card do ClickUp, pergunte antes de criar a branch.
 
 Carregue obrigatoriamente:
-- `@.claude/agents/suitescript-dev/suitescript-dev.md`
+- `@.claude/agents/suitescript-dev.md`
 - `@NetsuiteTools/netsuite-tools-api.md`
 
 O `suitescript-dev` usa o **MANIFEST** como guia de objetos e o **TECH-SPEC** (comportamento +
@@ -160,7 +181,7 @@ correção **edita o TECH-SPEC diretamente após confirmação do usuário (most
 pendência vira discussão de arquitetura, **delega ao brainstorm** antes de editar.
 
 Carregue:
-- `@.claude/agents/spec-reviewer/spec-reviewer.md`
+- `@.claude/agents/spec-reviewer.md`
 
 ### Brainstorm arquitetural (rota lateral)
 

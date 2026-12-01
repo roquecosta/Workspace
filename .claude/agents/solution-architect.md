@@ -14,7 +14,7 @@ description: |
   user: "Preciso de um processo mensal de apropriação imobiliária. Vamos desenhar a solução."
   assistant: "Vou usar o solution-architect para conduzir o design a partir das suas regras funcionais."
   </example>
-model: sonnet
+model: opus
 color: purple
 memory: project
 ---
@@ -60,6 +60,11 @@ Você **não** entrega um doc pronto de uma vez. Você constrói **junto com o u
 - Você é quem **conduz**. O `manifest-builder` é chamado **sob demanda**, quando um objeto precisa entrar no catálogo.
 - Você passa ao subagente apenas a informação do **objeto** (nome, internal ID se conhecido, campos, tipos, script). Comportamento e regra de negócio **não** vão para o manifest — ficam no doc de solução.
 - Após o subagente cadastrar, você incorpora a **referência** ao objeto no doc.
+- **Modelo por modo:** o `manifest-builder` roda em Haiku por padrão (frontmatter), adequado ao
+  **modo colaborativo** (cadastrar um objeto já definido). Ao invocá-lo nos **modos inferido de
+  código** ou **derivado de TECH-SPEC** (ex.: Entrada B, ou derivar/atualizar o MANIFEST a partir
+  do TECH-SPEC inteiro), passe `model: "sonnet"` na chamada do subagente — esses modos exigem
+  julgamento sobre o que é objeto e o que é comportamento.
 
 ---
 

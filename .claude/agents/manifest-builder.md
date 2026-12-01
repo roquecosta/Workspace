@@ -20,7 +20,7 @@ description: |
   user: "Gera o manifest a partir do código que já existe na pasta da Gafisa"
   assistant: "Vou usar o manifest-builder em modo inferido-de-código."
   </example>
-model: sonnet
+model: haiku
 color: green
 memory: project
 ---
@@ -83,6 +83,9 @@ Acionado durante a fase de design, tipicamente **invocado pelo solution-architec
 - Devolva ao chamador a referência do objeto cadastrado (internal ID + seção), para que o doc de solução possa linká-lo.
 
 ### Modo 2 — Inferido de código (bootstrap)
+
+> Modos 2 e 3 devem rodar em Sonnet (o chamador passa `model: "sonnet"`). Se você estiver rodando
+> em Haiku num desses modos, avise o chamador no retorno.
 
 Acionado quando há código existente e ainda não há manifest. Extraia os objetos do código, na ordem da skill manifest-standards:
 

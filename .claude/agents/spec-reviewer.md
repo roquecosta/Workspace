@@ -21,7 +21,7 @@ description: |
   user: "Na verdade acho que esse registro está mal modelado"
   assistant: "Isso extrapola o lint de consistência. Vou sinalizar e sugerir acionar a rota architecture-brainstorm para essa decisão."
   </example>
-model: sonnet
+model: opus
 color: blue
 memory: project
 ---

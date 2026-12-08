@@ -204,7 +204,7 @@ O NetSuite aceita mais de um mapeamento M2M ativo ao mesmo tempo, então a troca
    ```
 
    `NS_ACCOUNT_ID` e `SUITECLOUD_CI_PASSKEY` não mudam. Não cole o PEM na tela do GitHub: o secret precisa do arquivo em base64 numa linha, que é o que o comando grava.
-4. **Testar** — *Actions → Deploy to NetSuite Production → Re-run* do último run (ou `gh run rerun <id> -R <org>/<repo>`) e *Actions → Check M2M certificate expiry → Run workflow*, que deve mostrar a nova data. Antes do re-run, confira que o último run é o HEAD da `main` (`gh run list --workflow deploy-prod.yml -L 1` × `git log -1 origin/main`): o re-run republica o commit daquele run, e se ele for mais antigo que a `main` volta a produção para trás. Se o deploy falhar, o mapeamento antigo continua ativo: corrija o secret e repita, sem revogar nada.
+4. **Testar** — *Actions → Deploy to NetSuite Production → Re-run* do último run (ou `gh run rerun <id> -R <org>/<repo>`) e *Actions → Check M2M certificate expiry → Run workflow*, que deve mostrar a nova data. Antes do re-run, confira que o último run é do último PR mergeado na `main` (`gh run list --workflow deploy-prod.yml -L 1` × `gh pr list --state merged --base main -L 1`): o re-run republica o commit do merge daquele PR, e se ele for mais antigo que a `main` volta a produção para trás. Se o deploy falhar, o mapeamento antigo continua ativo: corrija o secret e repita, sem revogar nada.
 5. **Revogar o antigo** — em *Setup → Integration → OAuth 2.0 Client Credentials (M2M) Setup*, revogue o mapeamento do certificado antigo.
 6. **Fechar a issue** `cert-m2m` e apagar da máquina os arquivos `.pem` (os valores já estão no GitHub e no NetSuite).
 

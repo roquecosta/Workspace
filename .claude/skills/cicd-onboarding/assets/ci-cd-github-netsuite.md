@@ -19,7 +19,7 @@ Você também precisa de um usuário com **acesso de login** à conta e um **rol
 Na sua máquina, gere um par de chaves **RSA** (chaves EC não funcionam):
 
 ```bash
-openssl req -x509 -newkey rsa:4096 -sha256 -keyout private-key.pem -out certificate.pem -nodes -days 730
+openssl req -x509 -newkey rsa:4096 -sha256 -keyout private-key.pem -out certificate.pem -nodes -days 365
 ```
 
 Responda as perguntas (ou aperte Enter em todas — não afeta nada). Isso gera dois arquivos:
@@ -27,7 +27,7 @@ Responda as perguntas (ou aperte Enter em todas — não afeta nada). Isso gera 
 - `certificate.pem` — chave **pública**. Vai para o **NetSuite** (passo 3).
 - `private-key.pem` — chave **privada**. Vira **secret no GitHub** (passo 4). Trate como senha; nunca commite no repositório (adicione `*.pem` ao `.gitignore`).
 
-O `-days 730` significa que o certificado expira em 2 anos (o máximo aceito pelo NetSuite para M2M). Para conferir a data: `openssl x509 -enddate -noout -in certificate.pem`. O workflow `cert-expiry.yml` (passo 5) avisa 30 dias antes; a troca está no passo 6.
+O `-days 365` significa que o certificado expira em 1 ano. Use o comando exatamente como está (é a configuração testada em produção; não acrescente `-subj` nem aumente `-days`). Para conferir a data: `openssl x509 -enddate -noout -in certificate.pem`. O workflow `cert-expiry.yml` (passo 5) avisa 30 dias antes; a troca está no passo 6.
 
 **Windows:** o `openssl` não vem no PowerShell. Use o **Git Bash** (botão direito na pasta → "Git Bash Here") e rode o mesmo comando. Ao colar no Git Bash, use **botão direito do mouse** (ou `Shift+Insert`) em vez de `Ctrl+V`, senão caracteres de "bracketed paste" quebram o comando.
 
@@ -155,7 +155,7 @@ Limitação: ele confere o certificado guardado na variável, não o registrado 
 
 O NetSuite aceita mais de um mapeamento M2M ativo ao mesmo tempo, então a troca é feita sem o deploy parar. Faça quando a issue `cert-m2m` abrir (ou antes):
 
-1. **Gerar o par novo** — mesmo comando do passo 2, em uma pasta nova (não sobrescreva o par em uso).
+1. **Gerar o par novo** — mesmo comando do passo 2, em uma pasta nova (não sobrescreva o par em uso). Gere **uma vez só**: se o `openssl req` rodar de novo depois do registro no NetSuite, os arquivos são sobrescritos e a chave deixa de bater com o certificado registrado (erro `The private key does not match the certificate ID`).
 2. **Registrar o mapeamento novo** — passo 3, com o mesmo Entity/Role/Application e o `certificate.pem` novo. Copie o novo **Certificate ID**. Não mexa no mapeamento antigo ainda.
 3. **Atualizar o GitHub** — **só depois** do item 2: se os secrets mudarem antes, o deploy perde a autenticação (o mapeamento antigo não reconhece a chave nova). No Git Bash, dentro da pasta do par novo:
 

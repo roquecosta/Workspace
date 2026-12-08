@@ -417,7 +417,7 @@ Antes de mergear o workflow:
    submódulos (já é o padrão do asset). Os secrets (`gh secret list`) precisam existir antes do merge.
    Se o workflow padrão precisar mudar, atualize o asset (e avise que os clientes já instalados não
    recebem a mudança sozinhos).
-5. **Lembrete da expiração do certificado** (o doc gera com `-days 730`; vencido, o deploy para de
+5. **Lembrete da expiração do certificado** (o doc gera com `-days 365`, renovação anual; vencido, o deploy para de
    autenticar): copie **sem alterações** o asset [`assets/cert-expiry.yml`](assets/cert-expiry.yml) para
    `.github/workflows/cert-expiry.yml`, no mesmo PR do `deploy-prod.yml`. Ele exige a **variável**
    `NS_CERTIFICATE_PEM` (base64 do `certificate.pem`, público), conferível com `gh variable list`. Após o

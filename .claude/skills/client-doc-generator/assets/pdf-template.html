@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>{{TÍTULO}}</title>
+<!--
+  Modelo de documento PDF no padrão do timbrado Dome.
+  - Carta + margens do DomeTimbrado.docx: o conteúdo não invade o logo nem o rodapé.
+  - Fundo transparente: o timbrado é aplicado depois por scripts/timbrado_pdf.py.
+  - Cores: laranja Dome #F2643C (rodapé do timbrado) e preto.
+  Componentes: .path (caminho de menu / fluxo), .note (atenção), .tip (dica),
+  .preview (versão inicial / em construção), figure+figcaption (prints), table.
+  Para não separar um título ou parágrafo do que vem logo abaixo, envolva-os em <div class="keep">.
+-->
+<style>
+  @page { size: Letter; margin: 34mm 25.4mm 31mm 25.4mm; }
+  * { box-sizing: border-box; }
+  html, body { background: transparent; }
+  body { font-family: Aptos, "Segoe UI", Arial, sans-serif; color: #1f1f1f; font-size: 10.5pt; line-height: 1.5; margin: 0; }
+  header.cover { border-bottom: 3px solid #F2643C; padding-bottom: 10px; margin-bottom: 18px; }
+  header.cover .kicker { color: #F2643C; font-size: 9pt; letter-spacing: .08em; text-transform: uppercase; font-weight: 700; }
+  header.cover h1 { margin: 4px 0 2px; font-size: 21pt; color: #111; }
+  header.cover p { margin: 0; color: #555; }
+  header.cover .meta { margin-top: 6px; font-size: 8.5pt; color: #777; }
+  h2 { font-size: 13.5pt; color: #111; margin: 22px 0 6px; display: flex; align-items: center; gap: 8px; }
+  h2 .n { background: #F2643C; color: #fff; border-radius: 50%; width: 22px; height: 22px; font-size: 10.5pt; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  h3 { font-size: 11pt; color: #111; margin: 14px 0 4px; }
+  p { margin: 4px 0 8px; }
+  figure { margin: 10px 0 12px; }
+  figure img { width: 100%; border: 1px solid #d4d4d4; border-radius: 6px; background: #fff; }
+  figcaption { font-size: 8.5pt; color: #666; margin-top: 3px; }
+  table { width: 100%; border-collapse: collapse; margin: 6px 0 10px; font-size: 9.5pt; background: #fff; }
+  th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid #e5e5e5; vertical-align: top; }
+  th { background: #1f1f1f; color: #fff; font-weight: 600; }
+  td:first-child { font-weight: 600; white-space: nowrap; }
+  .path { background: #fff4ef; border: 1px solid #f9c3b0; border-radius: 6px; padding: 8px 12px; font-weight: 600; color: #8a2f12; }
+  .note { background: #fff8e6; border-left: 4px solid #e0a100; padding: 7px 12px; margin: 8px 0; font-size: 9.5pt; }
+  .preview { background: #fff4ef; border: 1px dashed #F2643C; border-radius: 6px; padding: 8px 12px; margin: 8px 0 10px; font-size: 9.5pt; color: #6b2410; }
+  .tip { background: #f1f8f2; border-left: 4px solid #2e8b4a; padding: 7px 12px; margin: 8px 0; font-size: 9.5pt; }
+  ol, ul { margin: 4px 0 8px; padding-left: 20px; }
+  li { margin: 2px 0; }
+  .break { page-break-before: always; }
+  .keep, figure, table, .note, .tip, .path, .preview { page-break-inside: avoid; }
+  h2, h3 { page-break-after: avoid; }
+</style>
+</head>
+<body>
+
+<header class="cover">
+  <div class="kicker">{{TIPO — ex.: Manual do usuário | Regras de negócio}}</div>
+  <h1>{{TÍTULO}}</h1>
+  <p>{{Uma frase sobre o que o documento cobre.}}</p>
+  <div class="meta">Versão {{1.0}} · {{mês de ano}} · Elaborado por Dome</div>
+</header>
+
+<section>
+  <h2><span class="n">1</span>{{Seção}}</h2>
+  <p>{{Texto}}</p>
+  <p class="path">{{Menu &rarr; Seção &rarr; Link}}</p>
+  <figure>
+    <img src="{{print.png}}" alt="{{descrição}}">
+    <figcaption>{{Legenda do print.}}</figcaption>
+  </figure>
+  <div class="note"><b>Atenção:</b> {{aviso}}</div>
+</section>
+
+</body>
+</html>

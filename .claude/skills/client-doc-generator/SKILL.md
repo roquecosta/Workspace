@@ -1,19 +1,23 @@
 ---
 name: client-doc-generator
 description: >
-  Gera documentação de regras de negócio voltada ao CLIENTE, em .docx no papel
-  timbrado da Dome (assets/DomeTimbrado.docx), projetando o TECH-SPEC (ou
-  requisitos coletados) em linguagem de negócio legível por quem não é técnico.
+  Gera documentos voltados ao CLIENTE no papel timbrado da Dome
+  (assets/DomeTimbrado.docx), em PDF (padrão) ou .docx: documentação de regras
+  de negócio projetada do TECH-SPEC e MANUAIS DO USUÁRIO (passo a passo com
+  prints de tela), sempre em linguagem legível por quem não é técnico.
   Use SEMPRE que o usuário pedir para "gerar o documento do cliente",
   "documentação de regras de negócio", "documento timbrado", "doc pro cliente",
-  "materializar o tech-spec pro cliente", "gerar o entregável do cliente" ou
-  similar — mesmo que não diga "docx" nem "Word" explicitamente. Projeção
+  "materializar o tech-spec pro cliente", "gerar o entregável do cliente",
+  "manual do usuário", "manual", "guia de uso", "passo a passo", "tutorial",
+  "PDF pro cliente" ou similar — inclusive quando o pedido for "um PDF" de algo
+  que o cliente vai ler, e mesmo que não diga "docx", "Word" nem "timbrado".
+  Qualquer documento da Dome para o cliente usa o timbrado. Projeção
   READ-ONLY: nunca edita o TECH-SPEC nem o MANIFEST. NÃO use para gerar objetos
   SDF/XML (isso é o sdf-generator) nem para escrever/editar o próprio TECH-SPEC
   (isso é o solution-architect).
 ---
 
-# Gerador de documentação de regras de negócio (cliente)
+# Gerador de documentos para o cliente (regras de negócio e manuais)
 
 Projeta um artefato canônico (o **TECH-SPEC**) num **entregável para o cliente**:
 um `.docx` no papel timbrado da Dome, escrito em linguagem de negócio. O cliente
@@ -33,6 +37,23 @@ de negócio, traduzir jargão e dar tom de cliente. A única propriedade que os 
 compartilham é: **nunca editam TECH-SPEC nem MANIFEST**.
 
 Direção da dependência: `client-doc-generator → TECH-SPEC`.
+
+## Tipos de documento
+
+| Tipo | Para quê | Fonte principal |
+|---|---|---|
+| **Regras de negócio** | O cliente entender **o que** o projeto faz e **quais regras** o governam | TECH-SPEC (Modo A) ou requisitos crus (Modo B) |
+| **Manual do usuário** | O usuário final **operar as telas**, passo a passo | Prints de tela enviados pelo usuário + TECH-SPEC + textos da própria tela |
+
+Os dois compartilham o filtro cliente (abaixo), o timbrado e a renderização.
+
+## Formato de saída
+
+- **PDF — padrão.** É o formato quase sempre pedido (manual e doc). Use o caminho
+  "Renderização em PDF" abaixo. Não pergunte o formato se o usuário disse "PDF" ou
+  não disse nada.
+- **.docx** — só quando o usuário pedir Word/.docx ou um arquivo editável. Use o
+  caminho "Renderização em .docx — preservando o timbrado".
 
 ## Fontes de entrada
 
@@ -84,7 +105,35 @@ de negócio**, não implementação.
 Regra prática: se o dado só faz sentido para quem vai *implantar* ou *manter* o
 código, ele fica fora. Se descreve *o que o negócio observa*, ele entra.
 
-## Estrutura recomendada do documento
+## Manual do usuário
+
+Documento operacional: como o usuário final acessa e usa as telas. Diferente do
+documento de regras, é organizado por **tarefa** ("Criar a proposta", "Importar o
+orçamento"), não por fluxo/regra.
+
+**Fontes, nesta ordem de prioridade:**
+1. **Prints de tela enviados pelo usuário** — o que aparece no manual. As marcações
+   (retângulos vermelhos) indicam o que o passo deve destacar.
+2. **Textos da própria tela** (rótulos, ajudas, mensagens), lidos do código da tela
+   (ex.: o `*.config.js` de uma Tela NsSuitelet). Use os rótulos **exatamente** como
+   aparecem na tela: botões, campos, menus, opções de lista.
+3. **TECH-SPEC** — para as regras que o usuário vai encontrar na tela (obrigatoriedade,
+   status, bloqueios, quem vê o quê). Traga só o que afeta a operação.
+
+**Confira antes de escrever:**
+- **Caminho de menu real:** se o acesso for por menu (center tab/category), confira os
+  rótulos no objeto implantado (`object:import` no ambiente), não no que foi dito na
+  conversa. Se divergirem, use o do sistema e avise o usuário.
+- **Visibilidade por papel:** opções que só aparecem para alguns papéis (ex.: só
+  Administrador) precisam ser ditas no manual.
+- **Funcionalidade em construção:** marque com o componente `.preview` ("Versão
+  inicial...") e peça retorno do usuário.
+
+**Estrutura sugerida:** capa (tipo, título, escopo, versão) → "Como acessar" → uma
+seção numerada por tarefa, cada uma com: frase do que fazer, tabela de campos/opções
+quando houver, print com legenda e avisos (`.note`) / dicas (`.tip`).
+
+## Estrutura recomendada do documento de regras de negócio
 
 Use esta estrutura como base e adapte ao projeto. Escreva em **português
 brasileiro**, tom profissional e claro.
@@ -119,7 +168,32 @@ O que o projeto assume como verdadeiro e o que está fora de escopo.
 Termos do domínio que o cliente possa não conhecer.
 ```
 
-## Renderização — preservando o timbrado
+## Renderização em PDF (padrão)
+
+O timbrado é **uma imagem de página inteira** (logo no topo, grafismo cinza ao centro,
+rodapé laranja com contatos) ancorada atrás do texto no header do `.docx`. Tamanho
+Carta. O PDF é montado em duas camadas:
+
+1. **Conteúdo em HTML** a partir de `assets/pdf-template.html` (copie para a área de
+   trabalho, junto com os prints). O modelo já traz página Carta, as margens do
+   timbrado (topo 34 mm, base 31 mm, laterais 25,4 mm), fundo transparente e as cores
+   da Dome (laranja `#F2643C` e preto). Não altere margens nem tamanho de página.
+2. **HTML → PDF** com o navegador em modo headless (no Windows, Edge):
+   ```bash
+   "/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" --headless --disable-gpu \
+     --no-pdf-header-footer --print-to-pdf="<dir>\\conteudo.pdf" "file:///<dir>/documento.html"
+   ```
+3. **Aplicar o timbrado** atrás de cada página:
+   ```bash
+   python .claude/skills/client-doc-generator/scripts/timbrado_pdf.py conteudo.pdf Documento.pdf
+   ```
+   O script extrai a arte direto do `DomeTimbrado.docx`: se o timbrado mudar, basta
+   trocar o `.docx`. Dependências: `pypdf`, `Pillow`.
+
+Paginação: o conteúdo flui livremente; use `<div class="keep">` para manter juntos um
+título/parágrafo e o print ou quadro logo abaixo. Evite quebras de página forçadas.
+
+## Renderização em .docx — preservando o timbrado
 
 O papel timbrado (`assets/DomeTimbrado.docx`) traz o cabeçalho e o rodapé da Dome
 nos headers/footers do arquivo Word, com imagens e relacionamentos próprios.
@@ -146,15 +220,20 @@ tabela/lista e o `merge_runs.py`.
 ## Verifique a saída
 
 Antes de entregar, **renderize e olhe** — confirme que o timbrado apareceu em
-todas as páginas e que nenhum conteúdo interno vazou:
+todas as páginas e que nenhum conteúdo interno vazou. Sem `pdftoppm` (Windows),
+use `pypdfium2`:
 
 ```bash
-python scripts/office/soffice.py --headless --convert-to pdf doc-cliente.docx
-pdftoppm -jpeg -r 100 doc-cliente.pdf page
-ls page-*.jpg   # então leia as imagens
+python -c "import pypdfium2 as p; d=p.PdfDocument('Documento.pdf'); [d[i].render(scale=0.9).to_pil().save(f'page-{i+1}.png') for i in range(len(d))]"
 ```
 
-Checklist de leitura: (a) cabeçalho/rodapé Dome presentes; (b) nenhum internal
+Para `.docx`, converta antes com o LibreOffice
+(`soffice --headless --convert-to pdf doc-cliente.docx`).
+
+Leia as páginas e confira também a paginação: título separado do conteúdo, print
+separado do texto que o apresenta, página quase vazia no fim.
+
+Checklist de leitura: (a) logo e rodapé Dome presentes em todas as páginas e sem texto por cima; (b) nenhum internal
 ID, nome de script ou tipo de entrypoint no texto; (c) fluxos legíveis por quem
 não é técnico.
 

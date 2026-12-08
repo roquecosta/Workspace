@@ -57,7 +57,7 @@ branch tipo/idcard ──► PR ──► aprovação ──► merge na main �
 - As skills `deploy-manual` e `deploy-prod` orientam o agente a **fazer** deploy; não se aplicam ao
   onboarding, que só **configura** o pipeline.
 
-> **Por que tanta precaução:** o workflow roda `project:deploy` a **cada push na main** e envia
+> **Por que tanta precaução:** o workflow roda `project:deploy` a **cada PR aprovado mergeado na main** e envia
 > **tudo** que o `deploy.xml` referencia. Se a `main` tiver código que não está em produção, o primeiro
 > merge publica esse código. Se a produção tiver hotfix que não está na `main`, o primeiro merge o
 > **sobrescreve**. E o SDF **não apaga** nada: arquivo removido do repo continua em produção.
@@ -379,36 +379,20 @@ base64 quebra o deploy com `base64: error: invalid input`. Para conferir, use `g
 
 Antes de mergear o workflow:
 
-1. **Branch protection na `main`**: exigir PR, ≥ 1 aprovação, bloquear push direto e force push, exigir
-   branch atualizada. Incluir admins. Via `gh api -X PUT repos/<org>/<repo>/branches/main/protection`,
-   com OK do usuário (exige admin no repo).
-2. **Environment `production`** com **Required reviewers** (o workflow do asset já usa
-   `environment: production`). Via `gh api -X PUT repos/<org>/<repo>/environments/production`.
+1. **O deploy só roda no merge de PR aprovado — já embutido no asset.** O `deploy-prod.yml` dispara em
+   `pull_request: closed` na `main` com `merged == true` (push direto na `main` não dispara nada) e, antes
+   de tocar nos secrets, o step **Guard** exige que o último review de ≥ 1 pessoa seja **APPROVED no commit
+   final** do PR (aprovação anterior a um push novo não vale). Avise o usuário: o GitHub não deixa o autor
+   aprovar o próprio PR — todo PR, inclusive o do workflow, precisa de outra pessoa.
+2. **Plano Free: o GitHub não impede o merge sem aprovação nem o push direto** — só o deploy é barrado.
+   Nesses casos a `main` passa a divergir da produção e o próximo PR aprovado leva junto o que entrou por
+   fora: oriente reverter o commit na hora. Quem tem escrita também pode alterar o workflow num PR.
+   Recomende enxugar quem tem escrita/admin no repo. **Com plano pago (Team):** adicionar branch
+   protection na `main` (exigir PR, ≥ 1 aprovação, bloquear push direto e force push, incluir admins) via
+   `gh api -X PUT repos/<org>/<repo>/branches/main/protection`, com OK do usuário (exige admin no repo).
+   Required reviewers no environment `production` em repo privado exigem Enterprise — não conte com eles.
 3. **Recomendado:** workflow de PR (`validate-pr.yml`, `on: pull_request`) que só roda
    `project:validate --server` — falha de validação aparece no PR, não no deploy.
-   **Plano Free (sem 1 e 2) — trava opcional, só se o usuário pedir.** O padrão atual (fase de testes) é
-   deployar no merge do PR **sem** exigir aprovação: avise o usuário que, sem proteção nativa, qualquer
-   push na `main` vai para produção. Se ele quiser a trava, adicione ao workflow um step, **antes** de
-   escrever a chave e autenticar, que só deixa o deploy seguir se o commit da `main` veio de PR mergeado
-   **e aprovado** (push direto ou PR sem aprovação → job falha sem deployar). Precisa de
-   `permissions: { contents: read, pull-requests: read }` no job:
-
-   ```yaml
-   - name: Guard - commit precisa vir de PR aprovado
-     shell: bash
-     env:
-       GH_TOKEN: ${{ github.token }}
-     run: |
-       pr=$(gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/pulls" \
-         --jq '[.[] | select(.merged_at != null and .base.ref == "main")][0].number // empty')
-       [ -n "$pr" ] || { echo "::error::Commit não veio de PR mergeado na main. Deploy bloqueado."; exit 1; }
-       ok=$(gh api "repos/${{ github.repository }}/pulls/$pr/reviews" --jq '[.[] | select(.state=="APPROVED")] | length')
-       [ "$ok" -ge 1 ] || { echo "::error::PR #$pr mergeado sem aprovação. Deploy bloqueado."; exit 1; }
-       echo "PR #$pr com $ok aprovação(ões)."
-   ```
-
-   Com a trava, avise: o GitHub não deixa o autor aprovar o próprio PR — todo PR (inclusive o do
-   workflow) precisa da aprovação de outra pessoa. Recomende também enxugar quem tem escrita no repo.
 4. **`deploy-prod.yml`: o workflow instalado é SEMPRE o do asset
    [`assets/deploy-prod.yml`](assets/deploy-prod.yml)** (o mesmo em produção na Drivetech e no GrupoFF).
    Copie-o **sem alterações** para `.github/workflows/deploy-prod.yml` do cliente, numa branch

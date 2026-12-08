@@ -1,21 +1,57 @@
 name: Deploy to NetSuite Production
 
+# Deploy SOMENTE no merge de PR aprovado na main.
+# Push direto na main não dispara este workflow (não há gatilho de push nem workflow_dispatch).
 on:
-  push:
+  pull_request:
+    types: [closed]
     branches: [main]
+
+# Um deploy por vez; merges seguidos entram na fila em vez de rodar em paralelo.
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
 
 jobs:
   deploy:
+    # PR fechado sem merge não deploya.
+    if: github.event.pull_request.merged == true
     runs-on: ubuntu-latest
     environment: production
+    permissions:
+      contents: read
+      pull-requests: read
     env:
       SUITECLOUD_CI: "1"
       SUITECLOUD_CI_PASSKEY: ${{ secrets.SUITECLOUD_CI_PASSKEY }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      # Antes de qualquer secret: só segue se o último review de pelo menos uma pessoa
+      # for APPROVED no commit final do PR (aprovação dada antes de um push novo não vale).
+      - name: Guard - PR precisa estar aprovado
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          approvers=$(gh api "repos/$REPO/pulls/$PR/reviews?per_page=100" --jq "
+            [ .[] | select(.state != \"COMMENTED\" and .state != \"PENDING\") ]
+            | group_by(.user.login) | map(last)
+            | map(select(.state == \"APPROVED\" and .commit_id == \"$HEAD_SHA\") | .user.login)
+            | join(\", \")")
+          if [ -z "$approvers" ]; then
+            echo "::error::PR #$PR mergeado sem aprovação no commit final ($HEAD_SHA). Deploy bloqueado."
+            exit 1
+          fi
+          echo "PR #$PR aprovado por: $approvers"
 
-      - name: Setup Java (JDK 17)        # a SuiteCloud CLI exige JDK 1
+      - name: Checkout (commit do merge)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+
+      - name: Setup Java (JDK 17)        # a SuiteCloud CLI exige JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin

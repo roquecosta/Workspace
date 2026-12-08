@@ -2,7 +2,7 @@
 
 Oct 15, 2026 · @Roque
 
-Todo commit na branch `main` do repositório é publicado automaticamente na conta de produção do NetSuite. O pipeline usa GitHub Actions + SuiteCloud CLI (framework SDF), autenticando por certificado via OAuth 2.0 Machine-to-Machine (M2M) — sem login no navegador.
+Todo PR **aprovado e mergeado** na branch `main` é publicado automaticamente na conta de produção do NetSuite. Push direto na `main` não dispara deploy. O pipeline usa GitHub Actions + SuiteCloud CLI (framework SDF), autenticando por certificado via OAuth 2.0 Machine-to-Machine (M2M) — sem login no navegador.
 
 ## 1. Pré-requisitos no NetSuite
 
@@ -81,27 +81,63 @@ Dois detalhes que evitam dor de cabeça: a chave privada vai em **base64** (uma 
 
 ## 5. O workflow
 
-Crie o arquivo `.github/workflows/deploy-prod.yml` na raiz do repositório. Ao chegar na `main`, o GitHub Actions o detecta e roda sozinho.
+Crie o arquivo `.github/workflows/deploy-prod.yml` na raiz do repositório. Ao chegar na `main`, o GitHub Actions o detecta e roda a cada PR mergeado na `main`.
 
 ```yaml
 name: Deploy to NetSuite Production
 
+# Deploy SOMENTE no merge de PR aprovado na main.
+# Push direto na main não dispara este workflow (não há gatilho de push nem workflow_dispatch).
 on:
-  push:
+  pull_request:
+    types: [closed]
     branches: [main]
+
+# Um deploy por vez; merges seguidos entram na fila em vez de rodar em paralelo.
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
 
 jobs:
   deploy:
+    # PR fechado sem merge não deploya.
+    if: github.event.pull_request.merged == true
     runs-on: ubuntu-latest
-    environment: production   # permite exigir aprovação manual
+    environment: production
+    permissions:
+      contents: read
+      pull-requests: read
     env:
       SUITECLOUD_CI: "1"
       SUITECLOUD_CI_PASSKEY: ${{ secrets.SUITECLOUD_CI_PASSKEY }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      # Antes de qualquer secret: só segue se o último review de pelo menos uma pessoa
+      # for APPROVED no commit final do PR (aprovação dada antes de um push novo não vale).
+      - name: Guard - PR precisa estar aprovado
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          approvers=$(gh api "repos/$REPO/pulls/$PR/reviews?per_page=100" --jq "
+            [ .[] | select(.state != \"COMMENTED\" and .state != \"PENDING\") ]
+            | group_by(.user.login) | map(last)
+            | map(select(.state == \"APPROVED\" and .commit_id == \"$HEAD_SHA\") | .user.login)
+            | join(\", \")")
+          if [ -z "$approvers" ]; then
+            echo "::error::PR #$PR mergeado sem aprovação no commit final ($HEAD_SHA). Deploy bloqueado."
+            exit 1
+          fi
+          echo "PR #$PR aprovado por: $approvers"
 
-      - name: Setup Java (JDK 17)
+      - name: Checkout (commit do merge)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+
+      - name: Setup Java (JDK 17)        # a SuiteCloud CLI exige JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -110,7 +146,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '20'
 
       - name: Install SuiteCloud CLI
         run: npm install -g @oracle/suitecloud-cli
@@ -143,7 +179,9 @@ jobs:
 
 Se o projeto SDF estiver numa subpasta (ex.: `netsuite/`), adicione `working-directory: netsuite` aos steps de autenticação, validação e deploy. O repositório precisa ser um projeto SDF válido (`src/` com `manifest.xml` e `deploy.xml`).
 
-**Aprovação manual (recomendado):** como o job usa `environment: production`, basta ir em *Settings → Environments → production* e ativar **Required reviewers**. O deploy passa a pausar esperando um clique de aprovação antes de publicar em produção.
+**Só PR aprovado vai para produção.** O workflow roda apenas no fechamento de PR com merge na `main` (`pull_request: closed`); push direto na `main` não dispara nada. O primeiro step confere que o último review de pelo menos uma pessoa é **Approve** no **commit final** do PR — aprovação dada antes de um push novo não vale. Sem isso, o job falha antes de tocar nos secrets e nada é deployado. O GitHub não deixa o autor aprovar o próprio PR: todo PR precisa de outra pessoa.
+
+Limitações (plano Free, sem branch protection): o GitHub **não impede** o merge sem aprovação nem o push direto — só o deploy é barrado. Nos dois casos a `main` fica diferente da produção e o próximo PR aprovado leva junto o que entrou por fora; reverta o commit na hora. E quem tem escrita pode alterar o próprio workflow num PR. A proteção definitiva é a branch protection (plano Team).
 
 ### Lembrete de expiração do certificado
 
@@ -166,7 +204,7 @@ O NetSuite aceita mais de um mapeamento M2M ativo ao mesmo tempo, então a troca
    ```
 
    `NS_ACCOUNT_ID` e `SUITECLOUD_CI_PASSKEY` não mudam. Não cole o PEM na tela do GitHub: o secret precisa do arquivo em base64 numa linha, que é o que o comando grava.
-4. **Testar** — *Actions → Deploy to NetSuite Production → Re-run* do último run (ou `gh run rerun <id> -R <org>/<repo>`) e *Actions → Check M2M certificate expiry → Run workflow*, que deve mostrar a nova data. Antes do re-run, confira que o último run é o HEAD da `main` (`gh run list --workflow deploy-prod.yml -L 1` × `git log -1 origin/main`): o re-run republica o commit daquele run, e se ele for mais antigo que a `main` volta a produção para trás. Se o deploy falhar, o mapeamento antigo continua ativo: corrija o secret e repita, sem revogar nada.
+4. **Testar** — *Actions → Deploy to NetSuite Production → Re-run* do último run (ou `gh run rerun <id> -R <org>/<repo>`) e *Actions → Check M2M certificate expiry → Run workflow*, que deve mostrar a nova data. Antes do re-run, confira que o último run é do último PR mergeado na `main` (`gh run list --workflow deploy-prod.yml -L 1` × `gh pr list --state merged --base main -L 1`): o re-run republica o commit do merge daquele PR, e se ele for mais antigo que a `main` volta a produção para trás. Se o deploy falhar, o mapeamento antigo continua ativo: corrija o secret e repita, sem revogar nada.
 5. **Revogar o antigo** — em *Setup → Integration → OAuth 2.0 Client Credentials (M2M) Setup*, revogue o mapeamento do certificado antigo.
 6. **Fechar a issue** `cert-m2m` e apagar da máquina os arquivos `.pem` (os valores já estão no GitHub e no NetSuite).
 

@@ -367,8 +367,8 @@ Divisão de trabalho:
 
 | Quem | O quê | Passos do asset |
 | --- | --- | --- |
-| **Dev** (com orientação do agente, passo a passo) | Features no NetSuite, usuário/role, gerar certificado RSA, registrar M2M e copiar o Certificate ID, cadastrar os 4 secrets no GitHub | 1 a 4 |
-| **Agente** (com OK do usuário) | Branch protection, environment `production`, arquivo do workflow em branch + PR | 5 + itens abaixo |
+| **Dev** (com orientação do agente, passo a passo) | Features no NetSuite, usuário/role, gerar certificado RSA, registrar M2M e copiar o Certificate ID, cadastrar os 4 secrets e a variável `NS_CERTIFICATE_PEM` no GitHub | 1 a 4 |
+| **Agente** (com OK do usuário) | Branch protection, environment `production`, arquivos dos workflows (`deploy-prod.yml` + `cert-expiry.yml`) em branch + PR | 5 + itens abaixo |
 
 Ao instruir o dev: mostre um passo por vez, cite os alertas do asset (certificado **RSA**, Certificate ID ≠
 conteúdo do `.pem`, chave privada em **base64 numa linha**, passkey **só hex**) e peça confirmação antes
@@ -415,8 +415,12 @@ Antes de mergear o workflow:
    submódulos (já é o padrão do asset). Os secrets (`gh secret list`) precisam existir antes do merge.
    Se o workflow padrão precisar mudar, atualize o asset (e avise que os clientes já instalados não
    recebem a mudança sozinhos).
-5. **Lembrete da expiração do certificado** (o doc gera com `-days 365`): criar card/lembrete ~30 dias
-   antes, senão o deploy para de funcionar sem aviso.
+5. **Lembrete da expiração do certificado** (o doc gera com `-days 730`; vencido, o deploy para de
+   autenticar): copie **sem alterações** o asset [`assets/cert-expiry.yml`](assets/cert-expiry.yml) para
+   `.github/workflows/cert-expiry.yml`, no mesmo PR do `deploy-prod.yml`. Ele exige a **variável**
+   `NS_CERTIFICATE_PEM` (base64 do `certificate.pem`, público), conferível com `gh variable list`. Após o
+   merge, dispare-o uma vez (`gh workflow run cert-expiry.yml`) e confirme no log a data de expiração. A
+   renovação segue a seção "6. Renovar o certificado" do asset de configuração.
 6. O PR que adiciona o workflow é o **primeiro deploy**. Como a `main` == produção, ele deve ser
    funcionalmente neutro — é o smoke test do pipeline. Acompanhe o run e confirme sucesso.
    **Entre a Fase 6 e o primeiro deploy, nada além do workflow entra na `main`.** Se algum PR de dev for

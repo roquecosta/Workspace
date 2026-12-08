@@ -1,0 +1,54 @@
+# Lembrete de expiração do certificado M2M usado pelo deploy-prod.yml.
+# Lê o certificado público da variável NS_CERTIFICATE_PEM (base64 do certificate.pem) e,
+# faltando menos de WARN_DAYS dias, abre uma issue (label cert-m2m, sem duplicar) e falha o run.
+# Confere o certificado da variável, não o registrado no NetSuite: ao renovar, atualize a variável.
+name: Check M2M certificate expiry
+
+on:
+  schedule:
+    - cron: '0 11 * * 1'   # segundas, 08:00 BRT
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      WARN_DAYS: 30
+    steps:
+      - name: Check expiry
+        id: cert
+        shell: bash
+        env:
+          CERT_B64: ${{ vars.NS_CERTIFICATE_PEM }}
+        run: |
+          [ -n "$CERT_B64" ] || { echo "::error::Variável NS_CERTIFICATE_PEM não configurada"; exit 1; }
+          echo "$CERT_B64" | base64 -d > cert.pem
+          end=$(openssl x509 -enddate -noout -in cert.pem | cut -d= -f2)
+          days=$(( ( $(date -d "$end" +%s) - $(date +%s) ) / 86400 ))
+          echo "days=$days" >> "$GITHUB_OUTPUT"
+          echo "end=$(date -d "$end" +%d/%m/%Y)" >> "$GITHUB_OUTPUT"
+          echo "Certificado M2M expira em $end ($days dias)"
+
+      - name: Open issue
+        if: fromJSON(steps.cert.outputs.days) < fromJSON(env.WARN_DAYS)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DAYS: ${{ steps.cert.outputs.days }}
+          END: ${{ steps.cert.outputs.end }}
+        run: |
+          open=$(gh issue list --label cert-m2m --state open --json number --jq length 2>/dev/null || echo 0)
+          if [ "$open" = "0" ]; then
+            gh label create cert-m2m --color B60205 --description "Renovação do certificado M2M" --force
+            gh issue create --label cert-m2m \
+              --title "Certificado M2M do deploy expira em $END" \
+              --body "Faltam $DAYS dias para o certificado M2M usado pelo deploy-prod.yml expirar ($END). Depois disso o deploy para de autenticar no NetSuite.
+
+          Renovação: seção **6. Renovar o certificado** da doc de CI/CD (gerar par novo, registrar novo mapeamento M2M, atualizar NS_PRIVATE_KEY, NS_CERTIFICATE_ID e NS_CERTIFICATE_PEM, testar, revogar o antigo). Feche esta issue ao concluir."
+          fi
+          echo "::error::Certificado M2M expira em $DAYS dias ($END)"
+          exit 1

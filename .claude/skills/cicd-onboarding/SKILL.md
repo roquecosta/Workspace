@@ -373,7 +373,9 @@ Divisão de trabalho:
 Ao instruir o dev: mostre um passo por vez, cite os alertas do asset (certificado **RSA**, Certificate ID ≠
 conteúdo do `.pem`, chave privada em **base64 numa linha**, passkey **só hex**) e peça confirmação antes
 do próximo. **O agente nunca recebe, gera nem manipula a chave privada nem os valores dos secrets** — o dev
-os cadastra direto no GitHub. Para conferir, use `gh secret list` (mostra só os nomes).
+os cadastra direto no GitHub, de preferência com os comandos `gh secret set`/`gh variable set` do passo 4
+do asset, que leem os arquivos (`base64 -w0 private-key.pem`) em vez de copiar e colar — colar o PEM sem
+base64 quebra o deploy com `base64: error: invalid input`. Para conferir, use `gh secret list` (mostra só os nomes).
 
 Antes de mergear o workflow:
 

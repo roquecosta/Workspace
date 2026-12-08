@@ -65,6 +65,18 @@ Em *Settings → Secrets and variables → Actions → aba Variables → New rep
 
 É variável (não secret) porque o certificado público não é segredo. Ela só serve ao lembrete de expiração (`cert-expiry.yml`); o deploy não a usa. **Atenção:** é o `certificate.pem`, nunca o `private-key.pem`.
 
+**Recomendado: gravar pela CLI, direto dos arquivos.** Copiar e colar o base64 na tela do GitHub é a principal fonte de erro (colar o PEM em vez do base64, ou o base64 com quebra de linha). Com o [GitHub CLI](https://cli.github.com/) autenticado (`gh auth login`), rode no Git Bash, **dentro da pasta dos `.pem`** (troque `<org>/<repo>`, ex.: `Project-Dome/GrupoFF`, e cole com botão direito ou `Shift+Insert`):
+
+```bash
+gh secret set NS_PRIVATE_KEY -R <org>/<repo> --body "$(base64 -w0 private-key.pem)"
+gh variable set NS_CERTIFICATE_PEM -R <org>/<repo> --body "$(base64 -w0 certificate.pem)"
+gh secret set NS_CERTIFICATE_ID -R <org>/<repo> --body "<certificate-id-do-passo-3>"
+gh secret set NS_ACCOUNT_ID -R <org>/<repo> --body "<numero-da-conta>"
+gh secret set SUITECLOUD_CI_PASSKEY -R <org>/<repo> --body "$(openssl rand -hex 32)"
+```
+
+Para conferir: `gh secret list -R <org>/<repo>` (só nomes e datas) e `gh variable get NS_CERTIFICATE_PEM -R <org>/<repo> | base64 -d | openssl x509 -enddate -noout` (deve mostrar a data de expiração do certificado).
+
 Dois detalhes que evitam dor de cabeça: a chave privada vai em **base64** (uma linha) para não quebrar o shell com as múltiplas linhas do PEM; e o passkey precisa ser **apenas letras e números** — `base64` gera símbolos (`+`, `/`, `=`) que a CLI rejeita, por isso use `-hex`.
 
 ## 5. O workflow
@@ -145,8 +157,16 @@ O NetSuite aceita mais de um mapeamento M2M ativo ao mesmo tempo, então a troca
 
 1. **Gerar o par novo** — mesmo comando do passo 2, em uma pasta nova (não sobrescreva o par em uso).
 2. **Registrar o mapeamento novo** — passo 3, com o mesmo Entity/Role/Application e o `certificate.pem` novo. Copie o novo **Certificate ID**. Não mexa no mapeamento antigo ainda.
-3. **Atualizar o GitHub** — secrets `NS_PRIVATE_KEY` e `NS_CERTIFICATE_ID` e variável `NS_CERTIFICATE_PEM`, todos com os valores do par novo (passo 4).
-4. **Testar** — *Actions → Deploy to NetSuite Production → Re-run* do último run (redeploya o que já está na `main`, sem efeito funcional) e *Actions → Check M2M certificate expiry → Run workflow*, que deve mostrar a nova data.
+3. **Atualizar o GitHub** — **só depois** do item 2: se os secrets mudarem antes, o deploy perde a autenticação (o mapeamento antigo não reconhece a chave nova). No Git Bash, dentro da pasta do par novo:
+
+   ```bash
+   gh secret set NS_PRIVATE_KEY -R <org>/<repo> --body "$(base64 -w0 private-key.pem)"
+   gh secret set NS_CERTIFICATE_ID -R <org>/<repo> --body "<novo-certificate-id>"
+   gh variable set NS_CERTIFICATE_PEM -R <org>/<repo> --body "$(base64 -w0 certificate.pem)"
+   ```
+
+   `NS_ACCOUNT_ID` e `SUITECLOUD_CI_PASSKEY` não mudam. Não cole o PEM na tela do GitHub: o secret precisa do arquivo em base64 numa linha, que é o que o comando grava.
+4. **Testar** — *Actions → Deploy to NetSuite Production → Re-run* do último run (ou `gh run rerun <id> -R <org>/<repo>`) e *Actions → Check M2M certificate expiry → Run workflow*, que deve mostrar a nova data. Antes do re-run, confira que o último run é o HEAD da `main` (`gh run list --workflow deploy-prod.yml -L 1` × `git log -1 origin/main`): o re-run republica o commit daquele run, e se ele for mais antigo que a `main` volta a produção para trás. Se o deploy falhar, o mapeamento antigo continua ativo: corrija o secret e repita, sem revogar nada.
 5. **Revogar o antigo** — em *Setup → Integration → OAuth 2.0 Client Credentials (M2M) Setup*, revogue o mapeamento do certificado antigo.
 6. **Fechar a issue** `cert-m2m` e apagar da máquina os arquivos `.pem` (os valores já estão no GitHub e no NetSuite).
 
@@ -158,5 +178,6 @@ O NetSuite aceita mais de um mapeamento M2M ativo ao mesmo tempo, então a troca
 | `Machine-to-machine authentication is not allowed for the current execution context` | Faltam as variáveis de modo CI | Definir `SUITECLOUD_CI: "1"` e `SUITECLOUD_CI_PASSKEY` no `env` do job |
 | `Value is expected here instead of "-----BEGIN"` | Conteúdo do `.pem` colado no secret errado (geralmente `NS_CERTIFICATE_ID`) | Usar o **Certificate ID** curto, não o arquivo; chave privada vai em base64 |
 | `The credentials passkey ... must be between 32 and 100 alphanumeric characters` | Passkey com símbolos ou fora da faixa | Gerar com `openssl rand -hex 32` (só letras e números) |
+| `base64: error: invalid input` no step *Write private key* | `NS_PRIVATE_KEY` não está em base64: PEM colado direto (com `-----BEGIN PRIVATE KEY-----`) ou base64 colado com quebra de linha | Regravar a partir do arquivo: `gh secret set NS_PRIVATE_KEY -R <org>/<repo> --body "$(base64 -w0 private-key.pem)"` (passo 4) |
 | `There was an error with the private key` | Chave EC em vez de RSA, ou base64 corrompido | Regerar com `rsa:4096`; conferir o `base64 -w0` |
 | Erro no `project:validate`/`project:deploy` | Projeto não é SDF válido, ou role sem permissão | Conferir `src/`, `manifest.xml`, `deploy.xml` e as permissões do role |

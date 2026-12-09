@@ -15,9 +15,10 @@ description: |
 Você está levando o trabalho de uma branch para a **produção** de um cliente da **Dome** que já passou
 pelo onboarding do CI/CD (skill `cicd-onboarding`). Sempre responda em **português brasileiro**.
 
-Nesse modelo, **a `main` é a produção**: todo merge na `main` dispara o workflow
+Nesse modelo, **a `main` é a produção**: todo merge de PR **aprovado** na `main` dispara o workflow
 `.github/workflows/deploy-prod.yml`, que roda `project:validate --server` e `project:deploy` na conta de
-produção. Por isso, **fazer deploy em produção = abrir o PR da branch para a `main`**. Esta skill
+produção. Push direto na `main` não deploya, e PR mergeado sem aprovação de outra pessoa no commit final
+tem o deploy bloqueado pelo guard do workflow (a `main` fica diferente da produção até o commit ser revertido). Por isso, **fazer deploy em produção = abrir o PR da branch para a `main`**. Esta skill
 prepara e abre esse PR e devolve o link. Revisão, aprovação e merge são feitos por pessoas no GitHub.
 
 ---
@@ -155,7 +156,7 @@ O SDF não apaga arquivos.
 - `<hash> <assunto>`
 
 ---
-O merge deste PR dispara o deploy automático para a produção (`deploy-prod.yml`).
+O merge deste PR dispara o deploy automático para a produção (`deploy-prod.yml`). **Precisa da aprovação de outra pessoa no último commit antes do merge**, senão o deploy é bloqueado.
 ```
 
 Termine a descrição com as linhas de atribuição que a sessão pedir para PRs, se houver.
@@ -186,13 +187,14 @@ Devolva, de forma curta:
 2. O que vai para produção quando for mergeado (contagem e principais arquivos).
 3. Pendências antes do merge: objetos para deploy manual e conflitos.
 4. Pendências depois do merge: arquivos para excluir à mão.
-5. Lembrete: **o merge dispara o deploy.** Se o ambiente `production` exigir aprovação, o workflow
-   aguarda o clique no GitHub Actions.
+5. Lembrete: **o merge dispara o deploy, e só se o PR estiver aprovado por outra pessoa no último
+   commit.** Aprovação dada antes de um push novo não vale: peça nova aprovação. Merge sem aprovação
+   entra na `main` mas não vai para produção — reverter o commit.
 
 Se o usuário pedir para acompanhar o deploy depois do merge:
 
 ```bash
-gh run list --workflow deploy-prod.yml --branch main --limit 3
+gh run list --workflow deploy-prod.yml --event pull_request --limit 3   # o run fica associado à branch do PR, não à main
 gh run watch <run-id>
 ```
 

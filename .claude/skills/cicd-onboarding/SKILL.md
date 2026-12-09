@@ -57,7 +57,7 @@ branch tipo/idcard ──► PR ──► aprovação ──► merge na main �
 - As skills `deploy-manual` e `deploy-prod` orientam o agente a **fazer** deploy; não se aplicam ao
   onboarding, que só **configura** o pipeline.
 
-> **Por que tanta precaução:** o workflow roda `project:deploy` a **cada push na main** e envia
+> **Por que tanta precaução:** o workflow roda `project:deploy` a **cada PR aprovado mergeado na main** e envia
 > **tudo** que o `deploy.xml` referencia. Se a `main` tiver código que não está em produção, o primeiro
 > merge publica esse código. Se a produção tiver hotfix que não está na `main`, o primeiro merge o
 > **sobrescreve**. E o SDF **não apaga** nada: arquivo removido do repo continua em produção.
@@ -367,46 +367,32 @@ Divisão de trabalho:
 
 | Quem | O quê | Passos do asset |
 | --- | --- | --- |
-| **Dev** (com orientação do agente, passo a passo) | Features no NetSuite, usuário/role, gerar certificado RSA, registrar M2M e copiar o Certificate ID, cadastrar os 4 secrets no GitHub | 1 a 4 |
-| **Agente** (com OK do usuário) | Branch protection, environment `production`, arquivo do workflow em branch + PR | 5 + itens abaixo |
+| **Dev** (com orientação do agente, passo a passo) | Features no NetSuite, usuário/role, gerar certificado RSA, registrar M2M e copiar o Certificate ID, cadastrar os 4 secrets e a variável `NS_CERTIFICATE_PEM` no GitHub | 1 a 4 |
+| **Agente** (com OK do usuário) | Branch protection, environment `production`, arquivos dos workflows (`deploy-prod.yml` + `cert-expiry.yml`) em branch + PR | 5 + itens abaixo |
 
 Ao instruir o dev: mostre um passo por vez, cite os alertas do asset (certificado **RSA**, Certificate ID ≠
 conteúdo do `.pem`, chave privada em **base64 numa linha**, passkey **só hex**) e peça confirmação antes
 do próximo. **O agente nunca recebe, gera nem manipula a chave privada nem os valores dos secrets** — o dev
-os cadastra direto no GitHub. Para conferir, use `gh secret list` (mostra só os nomes).
+os cadastra direto no GitHub, de preferência com os comandos `gh secret set`/`gh variable set` do passo 4
+do asset, que leem os arquivos (`base64 -w0 private-key.pem`) em vez de copiar e colar — colar o PEM sem
+base64 quebra o deploy com `base64: error: invalid input`. Para conferir, use `gh secret list` (mostra só os nomes).
 
 Antes de mergear o workflow:
 
-1. **Branch protection na `main`**: exigir PR, ≥ 1 aprovação, bloquear push direto e force push, exigir
-   branch atualizada. Incluir admins. Via `gh api -X PUT repos/<org>/<repo>/branches/main/protection`,
-   com OK do usuário (exige admin no repo).
-2. **Environment `production`** com **Required reviewers** (o workflow do asset já usa
-   `environment: production`). Via `gh api -X PUT repos/<org>/<repo>/environments/production`.
+1. **O deploy só roda no merge de PR aprovado — já embutido no asset.** O `deploy-prod.yml` dispara em
+   `pull_request: closed` na `main` com `merged == true` (push direto na `main` não dispara nada) e, antes
+   de tocar nos secrets, o step **Guard** exige que o último review de ≥ 1 pessoa seja **APPROVED no commit
+   final** do PR (aprovação anterior a um push novo não vale). Avise o usuário: o GitHub não deixa o autor
+   aprovar o próprio PR — todo PR, inclusive o do workflow, precisa de outra pessoa.
+2. **Plano Free: o GitHub não impede o merge sem aprovação nem o push direto** — só o deploy é barrado.
+   Nesses casos a `main` passa a divergir da produção e o próximo PR aprovado leva junto o que entrou por
+   fora: oriente reverter o commit na hora. Quem tem escrita também pode alterar o workflow num PR.
+   Recomende enxugar quem tem escrita/admin no repo. **Com plano pago (Team):** adicionar branch
+   protection na `main` (exigir PR, ≥ 1 aprovação, bloquear push direto e force push, incluir admins) via
+   `gh api -X PUT repos/<org>/<repo>/branches/main/protection`, com OK do usuário (exige admin no repo).
+   Required reviewers no environment `production` em repo privado exigem Enterprise — não conte com eles.
 3. **Recomendado:** workflow de PR (`validate-pr.yml`, `on: pull_request`) que só roda
    `project:validate --server` — falha de validação aparece no PR, não no deploy.
-   **Plano Free (sem 1 e 2) — trava opcional, só se o usuário pedir.** O padrão atual (fase de testes) é
-   deployar no merge do PR **sem** exigir aprovação: avise o usuário que, sem proteção nativa, qualquer
-   push na `main` vai para produção. Se ele quiser a trava, adicione ao workflow um step, **antes** de
-   escrever a chave e autenticar, que só deixa o deploy seguir se o commit da `main` veio de PR mergeado
-   **e aprovado** (push direto ou PR sem aprovação → job falha sem deployar). Precisa de
-   `permissions: { contents: read, pull-requests: read }` no job:
-
-   ```yaml
-   - name: Guard - commit precisa vir de PR aprovado
-     shell: bash
-     env:
-       GH_TOKEN: ${{ github.token }}
-     run: |
-       pr=$(gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/pulls" \
-         --jq '[.[] | select(.merged_at != null and .base.ref == "main")][0].number // empty')
-       [ -n "$pr" ] || { echo "::error::Commit não veio de PR mergeado na main. Deploy bloqueado."; exit 1; }
-       ok=$(gh api "repos/${{ github.repository }}/pulls/$pr/reviews" --jq '[.[] | select(.state=="APPROVED")] | length')
-       [ "$ok" -ge 1 ] || { echo "::error::PR #$pr mergeado sem aprovação. Deploy bloqueado."; exit 1; }
-       echo "PR #$pr com $ok aprovação(ões)."
-   ```
-
-   Com a trava, avise: o GitHub não deixa o autor aprovar o próprio PR — todo PR (inclusive o do
-   workflow) precisa da aprovação de outra pessoa. Recomende também enxugar quem tem escrita no repo.
 4. **`deploy-prod.yml`: o workflow instalado é SEMPRE o do asset
    [`assets/deploy-prod.yml`](assets/deploy-prod.yml)** (o mesmo em produção na Drivetech e no GrupoFF).
    Copie-o **sem alterações** para `.github/workflows/deploy-prod.yml` do cliente, numa branch
@@ -415,8 +401,12 @@ Antes de mergear o workflow:
    submódulos (já é o padrão do asset). Os secrets (`gh secret list`) precisam existir antes do merge.
    Se o workflow padrão precisar mudar, atualize o asset (e avise que os clientes já instalados não
    recebem a mudança sozinhos).
-5. **Lembrete da expiração do certificado** (o doc gera com `-days 365`): criar card/lembrete ~30 dias
-   antes, senão o deploy para de funcionar sem aviso.
+5. **Lembrete da expiração do certificado** (o doc gera com `-days 365`, renovação anual; vencido, o deploy para de
+   autenticar): copie **sem alterações** o asset [`assets/cert-expiry.yml`](assets/cert-expiry.yml) para
+   `.github/workflows/cert-expiry.yml`, no mesmo PR do `deploy-prod.yml`. Ele exige a **variável**
+   `NS_CERTIFICATE_PEM` (base64 do `certificate.pem`, público), conferível com `gh variable list`. Após o
+   merge, dispare-o uma vez (`gh workflow run cert-expiry.yml`) e confirme no log a data de expiração. A
+   renovação segue a seção "6. Renovar o certificado" do asset de configuração.
 6. O PR que adiciona o workflow é o **primeiro deploy**. Como a `main` == produção, ele deve ser
    funcionalmente neutro — é o smoke test do pipeline. Acompanhe o run e confirme sucesso.
    **Entre a Fase 6 e o primeiro deploy, nada além do workflow entra na `main`.** Se algum PR de dev for

@@ -22,6 +22,6 @@
       <onparentdelete>{{onparentdelete}}</onparentdelete>
       <searchlevel>2</searchlevel>
       <selectrecordtype>{{selectrecordtype}}</selectrecordtype>
-      <setting>COMPANY</setting>
+      <setting></setting>
       <storevalue>T</storevalue>
     </scriptcustomfield>

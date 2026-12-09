@@ -26,6 +26,12 @@ vive aqui.
 **Parâmetro:** `{{paramid}}`, `{{label}}`, `{{description}}`, `{{fieldtype}}`, `{{applyformatting}}`,
 `{{onparentdelete}}`, `{{selectrecordtype}}`.
 
+> **`<setting>` do parâmetro fica vazio** (Preference em branco): o valor é lido do **deployment**.
+> Com `COMPANY` (ou `USER`), o script lê das preferências da empresa/usuário (Setup → Company →
+> General Preferences → Custom Preferences) e **ignora o valor do deployment**. Isso quebrou o Map/Reduce
+> do DEV-623 (Aloia), que via os parâmetros vazios. Use preferência só se o parâmetro for global de
+> propósito, e aí ajuste o XML gerado.
+
 ## Regras para editar
 
 - **Placeholder de bloco** (`{{scriptcustomfields}}`, `{{deployment_params}}`) fica **sozinho na linha**.

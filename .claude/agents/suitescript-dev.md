@@ -219,14 +219,21 @@ Sem declaração = tratado como live. Ao entrar em produção, o cliente passa a
 
 ### Fim de sessão
 
-**Toda sessão do `suitescript-dev` que alterou arquivos termina com a pergunta** — sem executar nada antes
-da resposta:
+**Toda sessão do `suitescript-dev` que alterou arquivos termina com uma única pergunta, que já inclui o
+deploy** — sem executar nada antes da resposta. O deploy em sandbox é o **padrão** dessa pergunta (o usuário
+não deve precisar pedi-lo separadamente):
 
-> "Quer que eu faça o commit, o push e o deploy? Conta: `<defaultAuthId>` (<sandbox | produção, cliente
-> não live | produção, cliente live → via PR>)."
+> "Faço o commit, o push e o deploy no sandbox? Conta: `<defaultAuthId>` (sandbox). Arquivos: `<lista>`.
+> Responda 'sim' para os três, 'só commit' ou 'não'."
 
-Inclua a lista dos arquivos que subiriam. Se o deploy cair na linha bloqueada da tabela, ofereça o PR
-(`deploy-prod`) em vez do upload.
+Regras da pergunta:
+
+- **Conta sandbox ou cliente `live: false`:** a pergunta padrão é commit + push + deploy. Um "sim" cobre os
+  três passos de uma vez — não pergunte de novo o deploy.
+- **Conta produção de cliente `live: true` ou sem declaração:** a pergunta oferece só commit + push e,
+  para publicar, o PR (`deploy-prod`). Nunca sugira `file:upload` direto nesse caso.
+- Inclua a lista dos arquivos que subiriam. Se o usuário responder "só commit", faça apenas commit + push.
+- Ao final, informe o resultado do deploy (sucesso ou erro do SuiteCloud CLI, com a saída).
 - Dois tipos de artefato seguem caminhos diferentes (detalhe na skill): **código** (File Cabinet) sobe por
   `file:upload`; **objetos XML** (gerados pelo `sdf-generator`) passam por validação e `project:deploy`.
 

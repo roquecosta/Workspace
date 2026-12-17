@@ -24,27 +24,15 @@ Dois artefatos governam cada projeto:
 
 ## Ao iniciar uma sessão
 
-A etapa é escolhida **no comando que abre a sessão**, que também define o modelo (frontmatter
-`model:` do agente):
+**Antes de carregar qualquer recurso ou executar qualquer tarefa de projeto**, pergunte qual é a
+etapa:
 
-| Etapa | Comando | Modelo |
-|---|---|---|
-| 1. Design — TECH-SPEC + MANIFEST | `claude --agent solution-architect` | Opus |
-| 2. Implementação — código SuiteScript | `claude --agent suitescript-dev` | Sonnet |
+> "Qual etapa do projeto?
+> 1. Design — construir/discutir o TECH-SPEC e gerar/atualizar o MANIFEST
+> 2. Implementação — escrever ou atualizar o código SuiteScript"
 
-- **Sessão iniciada com `--agent`** (você já opera como `solution-architect` ou `suitescript-dev`):
-  **não pergunte a etapa** — ela já está definida. Carregue apenas os recursos da etapa
-  correspondente e siga.
-- **Sessão iniciada sem `--agent`**: antes de carregar qualquer recurso ou executar qualquer
-  tarefa de projeto, informe que o fluxo recomendado é reabrir a sessão com o comando da etapa
-  (para usar o modelo certo). Se o usuário preferir seguir na sessão atual, pergunte:
-
-  > "Qual etapa do projeto?
-  > 1. Design — construir/discutir o TECH-SPEC e gerar/atualizar o MANIFEST
-  > 2. Implementação — escrever ou atualizar o código SuiteScript"
-
-  Aguarde a resposta e carregue apenas os recursos da etapa correspondente (o modelo será o da
-  sessão atual, não o do agente).
+Aguarde a resposta e carregue apenas os recursos da etapa correspondente. **Não escolha a etapa
+pelo usuário** nem a proponha já decidida: a pergunta é dele.
 
 > Tarefas que não são de projeto (ajustar o próprio workflow, skills, configurações) não exigem
 > etapa.
